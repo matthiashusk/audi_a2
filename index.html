@@ -662,12 +662,15 @@
     const selectedRadio = document.querySelector('input[name="timeSlotLabel"]:checked');
     if (!selectedRadio) return;
 
+    const chosenDate = dateSelect.value;       // e.g. "2026-12-15"
+    const chosenRange = selectedRadio.value;   // e.g. "10:00 - 11:00"
+
     submitBtn.disabled = true;
     showStatus('loading', 'Enregistrement de votre réservation en cours...');
 
     const { data: assignedCar, error } = await db.rpc('book_any_available_car', {
-      p_slot_date: dateSelect.value,
-      p_slot_label: selectedRadio.value,
+      p_slot_date: chosenDate,
+      p_slot_label: chosenRange,
       p_first_name: document.getElementById('firstName').value.trim(),
       p_last_name: document.getElementById('lastName').value.trim(),
       p_email: document.getElementById('email').value.trim(),
@@ -687,23 +690,17 @@
       return;
     }
 
-	const formattedDate = new Intl.DateTimeFormat('en-GB', {
-  	  timeZone: 'Europe/Brussels',
-  	  day: '2-digit',
-  	  month: '2-digit',
-  	  year: 'numeric',
-  	  hour: '2-digit',
-  	  minute: '2-digit',
-  	  hour12: false
-	}).format(new Date()).replace(',', '');
-	// Example output: "08/12/2026 17:21" 
-	  
-	showStatus(
+    // Format the booked date as DD/MM/YYYY (e.g., "15/12/2026")
+    const [yyyy, mm, dd] = chosenDate.split('-');
+    const formattedDate = `${dd}/${mm}/${yyyy}`;
+
+    showStatus(
       'success',
       `Votre réservation est confirmée au ${formattedDate} de ${chosenRange}. Un mail de confirmation vous sera envoyé par un de nos collaborateurs. Bonne journée`
     );
-	
+
     document.getElementById('bookingForm').reset();
+    document.querySelectorAll('gmp-place-autocomplete').forEach(el => { el.value = ''; });
     slotsContainer.classList.add('hidden');
     document.getElementById('mapContainer').classList.add('hidden');
     if (puMarker) puMarker.setVisible(false);
