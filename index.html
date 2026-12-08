@@ -572,19 +572,18 @@
 
   dateSelect.addEventListener('change', renderSlotsForDate);
 
-  // Google Maps Places Autocomplete + Live Pin Preview
+// Google Maps Places Autocomplete (New) + Live Pin Preview
   let map, puMarker, doMarker;
 
-  function initGoogleMaps() {
+  async function initGoogleMaps() {
     const puInput = document.getElementById('puAddress');
     const doInput = document.getElementById('doAddress');
     const mapContainer = document.getElementById('mapContainer');
 
-    const options = { componentRestrictions: { country: 'be' }, fields: ['formatted_address', 'geometry'] };
-    const puAutocomplete = new google.maps.places.Autocomplete(puInput, options);
-    const doAutocomplete = new google.maps.places.Autocomplete(doInput, options);
+    const { Map } = await google.maps.importLibrary('maps');
+    const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
 
-    map = new google.maps.Map(document.getElementById('map'), {
+    map = new Map(document.getElementById('map'), {
       center: { lat: 50.8503, lng: 4.3517 },
       zoom: 11,
       mapTypeControl: false,
@@ -609,35 +608,38 @@
       }
     }
 
-    puAutocomplete.addListener('place_changed', () => {
-      const place = puAutocomplete.getPlace();
-      if (place.geometry) {
-        puInput.value = place.formatted_address;
-        puMarker.setPosition(place.geometry.location);
-        puMarker.setVisible(true);
-        updateMapBounds();
-      }
-    });
+    function attachAutocomplete(targetInput, marker) {
+      const autocompleteEl = new PlaceAutocompleteElement({
+        includedRegionCodes: ['be']
+      });
+      autocompleteEl.style.width = '100%';
+      targetInput.style.display = 'none';
+      targetInput.parentNode.insertBefore(autocompleteEl, targetInput.nextSibling);
 
-    doAutocomplete.addListener('place_changed', () => {
-      const place = doAutocomplete.getPlace();
-      if (place.geometry) {
-        doInput.value = place.formatted_address;
-        doMarker.setPosition(place.geometry.location);
-        doMarker.setVisible(true);
-        updateMapBounds();
-      }
-    });
+      autocompleteEl.addEventListener('gmp-select', async ({ placePrediction }) => {
+        const place = placePrediction.toPlace();
+        await place.fetchFields({ fields: ['formattedAddress', 'location'] });
+        targetInput.value = place.formattedAddress;
+        if (place.location) {
+          marker.setPosition(place.location);
+          marker.setVisible(true);
+          updateMapBounds();
+        }
+      });
+    }
+
+    attachAutocomplete(puInput, puMarker);
+    attachAutocomplete(doInput, doMarker);
   }
 
   (function loadMapsScript() {
     if (!GOOGLE_MAPS_API_KEY.startsWith('AIza')) return;
     const s = document.createElement('script');
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places&callback=initGoogleMaps`;
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&v=weekly&libraries=places&callback=initGoogleMaps`;
     s.async = true;
     document.head.appendChild(s);
   })();
-
+	
   // Submit Booking
   document.getElementById('bookingForm').addEventListener('submit', async (e) => {
     e.preventDefault();
