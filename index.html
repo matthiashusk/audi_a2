@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Réservation — Projet AUDI A2 e-tron</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-card: rgba(255, 255, 255, 0.97);
+      --bg-subtle: #f8f9fa;
+      --obsidian: #0d0f12;
+      --obsidian-soft: #1a1d24;
+      --audi-red: #bb0a30;
+      --audi-red-hover: #990826;
+      --text-main: #111317;
+      --text-muted: #5a606d;
+      --border: #dfe2e8;
+      --border-focus: #0d0f12;
+      --green-bg: #e7f6ed;
+      --green-text: #0f6b36;
+      --orange-bg: #fef3c7;
+      --orange-text: #b45309;
+      --red-bg: #fdecee;
+      --red-text: #b42336;
+      --radius-lg: 14px;
+      --radius-md: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+      margin: 0;
+      min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      background-color: var(--obsidian);
+      background-image:
+        linear-gradient(90deg, rgba(13, 15, 18, 0.72) 0%, rgba(13, 15, 18, 0.35) 55%, rgba(13, 15, 18, 0.15) 100%),
+        url('background.jpg');
+      background-size: cover;
+      background-position: center right;
+      background-attachment: fixed;
+    }
+
+    .page-wrapper {
+      display: flex;
+      justify-content: flex-start;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 2.5rem 3.5rem;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 610px;
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .card-header {
+      background: linear-gradient(135deg, var(--obsidian) 0%, var(--obsidian-soft) 100%);
+      color: #ffffff;
+      padding: 1.75rem 2rem;
+      border-bottom: 3px solid var(--audi-red);
+    }
+
+    .hero-eyebrow {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #e5e7eb;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 0.3rem 0.75rem;
+      border-radius: 99px;
+      margin-bottom: 0.65rem;
+    }
+
+    .card-header h1 {
+      margin: 0 0 0.35rem 0;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .card-header p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: #9ca3af;
+    }
+
+    .card-body {
+      padding: 2rem;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin: 1.65rem 0 1rem 0;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-header:first-of-type { margin-top: 0; }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      background: var(--obsidian);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+      margin: 0;
+    }
+
+    .field { margin-bottom: 1rem; }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      font-size: 0.83rem;
+      color: #2b303a;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 0.92rem;
+      color: var(--text-main);
+      background: #fff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(13, 15, 18, 0.08);
+    }
+
+    .row { display: flex; gap: 0.85rem; }
+    .row .field { flex: 1; }
+
+    #slotsList {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.6rem;
+    }
+
+    .slot-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.68rem 0.8rem;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      background: #fff;
+      transition: all 0.15s ease;
+      margin: 0;
+    }
+
+    .slot-option:hover:not(.disabled) {
+      border-color: var(--obsidian);
+      background: var(--bg-subtle);
+    }
+
+    .slot-option.selected {
+      border-color: var(--audi-red);
+      background: #fff8f9;
+      box-shadow: 0 2px 8px rgba(187, 10, 48, 0.1);
+    }
+
+    .slot-option.disabled {
+      opacity: 0.48;
+      background: var(--bg-subtle);
+      cursor: not-allowed;
+    }
+
+    .slot-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+
+    .slot-option input[type="radio"] {
+      accent-color: var(--audi-red);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 99px;
+      background: var(--green-bg);
+      color: var(--green-text);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge.limited {
+      background: var(--orange-bg);
+      color: var(--orange-text);
+    }
+
+    .badge.full {
+      background: var(--red-bg);
+      color: var(--red-text);
+    }
+
+    .hidden { display: none !important; }
+
+    #map {
+      width: 100%;
+      height: 210px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      margin-top: 0.4rem;
+    }
+
+    .gdpr-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.7rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 0.9rem;
+      border-radius: var(--radius-md);
+      margin: 1.4rem 0;
+    }
+
+    .gdpr-box input[type="checkbox"] {
+      accent-color: var(--audi-red);
+      margin-top: 0.2rem;
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .gdpr-text {
+      font-size: 0.74rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+      font-weight: 400;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .gdpr-text strong {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-main);
+      margin-bottom: 0.3rem;
+    }
+
+    .gdpr-text p { margin: 0 0 0.4rem 0; }
+    .gdpr-text p:last-child { margin-bottom: 0; }
+
+    button[type="submit"] {
+      width: 100%;
+      padding: 0.85rem 1.25rem;
+      background: var(--audi-red);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    button[type="submit"]:hover:not(:disabled) { background: var(--audi-red-hover); }
+    button[type="submit"]:active:not(:disabled) { transform: scale(0.995); }
+    button[type="submit"]:disabled { background: #9ca3af; cursor: not-allowed; }
+
+    #status {
+      margin-top: 1rem;
+      padding: 0.8rem 1rem;
+      border-radius: var(--radius-md);
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    #status.success { background: var(--green-bg); color: var(--green-text); border: 1px solid #b7e4c7; }
+    #status.error { background: var(--red-bg); color: var(--red-text); border: 1px solid #f5c2c7; }
+    #status.loading { background: var(--bg-subtle); color: var(--text-main); border: 1px solid var(--border); }
+
+    @media (max-width: 900px) {
+      .page-wrapper {
+        justify-content: center;
+        padding: 1.25rem 1rem;
+      }
+      body {
+        background-attachment: scroll;
+        background-position: center center;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .row { flex-direction: column; gap: 0; }
+      #slotsList { grid-template-columns: 1fr; }
+      .card-header, .card-body { padding: 1.35rem; }
+      .card-header h1 { font-size: 1.35rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-wrapper">
+  <main class="card">
+    <header class="card-header">
+      <span class="hero-eyebrow">d'Ieteren Automotive & Husk</span>
+      <h1>AUDI A2 e-tron</h1>
+      <p>Réservez votre créneau de transport avec chauffeur entre le 15 et le 17 décembre 2026.</p>
+    </header>
+
+    <div class="card-body">
+      <form id="bookingForm">
+
+        <!-- Step 1: Contact -->
+        <div class="section-header">
+          <span class="step-num">1</span>
+          <h2 class="section-title">Vos coordonnées</h2>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="firstName">Prénom *</label>
+            <input type="text" id="firstName" placeholder="Jean" required />
+          </div>
+          <div class="field">
+            <label for="lastName">Nom *</label>
+            <input type="text" id="lastName" placeholder="Dupont" required />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="email">Email *</label>
+            <input type="email" id="email" placeholder="jean.dupont@societe.be" required />
+          </div>
+          <div class="field">
+            <label for="phone">Numéro de téléphone *</label>
+            <input type="tel" id="phone" placeholder="+32 470 00 00 00" required />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="company">Société</label>
+            <input type="text" id="company" placeholder="Nom de votre entreprise" />
+          </div>
+          <div class="field">
+            <label for="jobTitle">Fonction</label>
+            <input type="text" id="jobTitle" placeholder="Votre fonction" />
+          </div>
+        </div>
+
+        <!-- Step 2: Date & Time Slot -->
+        <div class="section-header">
+          <span class="step-num">2</span>
+          <h2 class="section-title">Date & créneau horaire</h2>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="dateSelect">Date souhaitée *</label>
+            <select id="dateSelect" required>
+              <option value="">-- Choisissez une date --</option>
+              <option value="2026-12-15">Mardi 15/12/2026 (08:00 - 19:00)</option>
+              <option value="2026-12-16">Mercredi 16/12/2026 (08:00 - 19:00)</option>
+              <option value="2026-12-17">Jeudi 17/12/2026 (08:00 - 12:00)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="passengers">Nombre de passagers (max 3) *</label>
+            <select id="passengers" required>
+              <option value="1">1 Passager</option>
+              <option value="2">2 Passagers</option>
+              <option value="3">3 Passagers</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field hidden" id="slotsContainer">
+          <label>Créneaux disponibles (durée : 1 heure) *</label>
+          <div id="slotsList"></div>
+        </div>
+
+        <!-- Step 3: Addresses -->
+        <div class="section-header">
+          <span class="step-num">3</span>
+          <h2 class="section-title">Itinéraire & informations complémentaires</h2>
+        </div>
+
+        <div class="field">
+          <label for="puAddress">Adresse de prise en charge (PU) *</label>
+          <input type="text" id="puAddress" placeholder="Commencez à taper une adresse en Belgique..." required />
+        </div>
+
+        <div class="field">
+          <label for="doAddress">Adresse de dépose (DO) *</label>
+          <input type="text" id="doAddress" placeholder="Commencez à taper une adresse en Belgique..." required />
+        </div>
+
+        <div class="field hidden" id="mapContainer">
+          <div id="map"></div>
+        </div>
+
+        <div class="field">
+          <label for="comment">Commentaire (optionnel)</label>
+          <textarea id="comment" rows="3" placeholder="Précisions sur le lieu de rendez-vous, besoins spécifiques..."></textarea>
+        </div>
+
+        <!-- GDPR Consent -->
+        <div class="gdpr-box">
+          <input type="checkbox" id="gdprConsent" required />
+          <label for="gdprConsent" class="gdpr-text">
+            <strong>Protection de vos données personnelles *</strong>
+            <p>Les informations recueillies sur ce formulaire (nom, prénom, adresse, numéro de téléphone, société et fonction) font l'objet d'un traitement par CARASAP SA, responsable de traitement, à des fins commerciales dans le cadre de l'opération promotionnelle menée par d'Ieteren Automotive SA sous le nom "Projet AUDI A2 Etron" et de transmettre ces données à notre partenaire d'Ieteren Automotive SA.</p>
+            <p>La base légale de ce traitement est votre consentement (article 6.1.a du RGPD).</p>
+            <p>Vos données sont transmises exclusivement aux équipes internes en charge de l'opération au sein de CARASAP SA ainsi qu'à notre partenaire d'Ieteren Automotive SA. Elles sont conservées pour la durée de l'opération (du 15 au 17 décembre) et seront supprimées durant le mois qui suivra celle-ci.</p>
+            <p>Vous disposez d’un droit d’accès, de rectification, d’effacement de vos données, ainsi que du droit de retirer votre consentement à tout moment. Vous pouvez exercer ces droits en nous contactant à dpo@justhusk.be. Vous avez également le droit d’introduire une réclamation auprès de l’Autorité de protection des données (APD) (Rue de la Presse 35, 1000 Bruxelles – www.autoriteprotectiondonnees.be).</p>
+          </label>
+        </div>
+
+        <button type="submit" id="submitBtn">Confirmer la réservation</button>
+        <div id="status" class="hidden"></div>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+  // 1. REPLACE THESE 3 VALUES WITH YOUR KEYS
+  const SUPABASE_URL = 'https://lcyzdzqijkrlvgbkyyad.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_s_FaFP1ybPjA2RMihWuZXA_cQTfaZ1I';
+  const GOOGLE_MAPS_API_KEY = 'AIzaSyDjd-61MfQyPFu3xt1T_ScS8OBFL_eIwRQ';
+
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let allSlots = [];
+  let slotById = {};
+
+  const dateSelect = document.getElementById('dateSelect');
+  const slotsContainer = document.getElementById('slotsContainer');
+  const slotsList = document.getElementById('slotsList');
+  const statusEl = document.getElementById('status');
+  const submitBtn = document.getElementById('submitBtn');
+
+  function showStatus(type, message) {
+    statusEl.className = type;
+    statusEl.textContent = message;
+  }
+
+  async function loadSlots() {
+    const { data: slots, error } = await db
+      .from('time_slots')
+      .select('*')
+      .order('slot_order');
+
+    if (error) {
+      showStatus('error', 'Erreur de connexion à la base de données.');
+      return;
+    }
+
+    allSlots = slots;
+    slotById = Object.fromEntries(slots.map(s => [s.id, s]));
+    if (dateSelect.value) renderSlotsForDate();
+  }
+
+  function renderSlotsForDate() {
+    const selectedDate = dateSelect.value;
+    slotsList.innerHTML = '';
+
+    if (!selectedDate) {
+      slotsContainer.classList.add('hidden');
+      return;
+    }
+
+    const daySlots = allSlots.filter(s => s.slot_date === selectedDate);
+    const grouped = {};
+
+    daySlots.forEach(slot => {
+      if (!grouped[slot.label]) {
+        grouped[slot.label] = { label: slot.label, order: slot.slot_order, availableCars: 0 };
+      }
+      const nextSlot = slot.next_slot_id ? slotById[slot.next_slot_id] : null;
+      const canBookThisCar = slot.is_available && (!nextSlot || nextSlot.is_available);
+      if (canBookThisCar) grouped[slot.label].availableCars += 1;
+    });
+
+    const sortedHours = Object.values(grouped).sort((a, b) => a.order - b.order);
+    slotsContainer.classList.remove('hidden');
+
+    sortedHours.forEach(item => {
+      const isFull = item.availableCars === 0;
+      const isLimited = item.availableCars > 0 && item.availableCars < 4;
+
+      let badgeClass = '';
+      let badgeText = 'Disponible';
+
+      if (isFull) {
+        badgeClass = 'full';
+        badgeText = 'Complet';
+      } else if (isLimited) {
+        badgeClass = 'limited';
+        badgeText = 'Limité';
+      }
+
+      const label = document.createElement('label');
+      label.className = `slot-option ${isFull ? 'disabled' : ''}`;
+      label.innerHTML = `
+        <span class="slot-left">
+          <input type="radio" name="timeSlotLabel" value="${item.label}" ${isFull ? 'disabled' : ''} required />
+          <span>${item.label}</span>
+        </span>
+        <span class="badge ${badgeClass}">
+          ${badgeText}
+        </span>
+      `;
+
+      const radio = label.querySelector('input');
+      radio.addEventListener('change', () => {
+        document.querySelectorAll('.slot-option').forEach(el => el.classList.remove('selected'));
+        if (radio.checked) label.classList.add('selected');
+      });
+
+      slotsList.appendChild(label);
+    });
+  }
+
+  dateSelect.addEventListener('change', renderSlotsForDate);
+
+  // Google Maps Places Autocomplete + Live Pin Preview
+  let map, puMarker, doMarker;
+
+  function initGoogleMaps() {
+    const puInput = document.getElementById('puAddress');
+    const doInput = document.getElementById('doAddress');
+    const mapContainer = document.getElementById('mapContainer');
+
+    const options = { componentRestrictions: { country: 'be' }, fields: ['formatted_address', 'geometry'] };
+    const puAutocomplete = new google.maps.places.Autocomplete(puInput, options);
+    const doAutocomplete = new google.maps.places.Autocomplete(doInput, options);
+
+    map = new google.maps.Map(document.getElementById('map'), {
+      center: { lat: 50.8503, lng: 4.3517 },
+      zoom: 11,
+      mapTypeControl: false,
+      streetViewControl: false
+    });
+
+    puMarker = new google.maps.Marker({ map, label: 'PU', visible: false });
+    doMarker = new google.maps.Marker({ map, label: 'DO', visible: false });
+
+    function updateMapBounds() {
+      mapContainer.classList.remove('hidden');
+      google.maps.event.trigger(map, 'resize');
+      const bounds = new google.maps.LatLngBounds();
+      let count = 0;
+      if (puMarker.getVisible()) { bounds.extend(puMarker.getPosition()); count++; }
+      if (doMarker.getVisible()) { bounds.extend(doMarker.getPosition()); count++; }
+      if (count === 1) {
+        map.setCenter(bounds.getCenter());
+        map.setZoom(14);
+      } else if (count === 2) {
+        map.fitBounds(bounds);
+      }
+    }
+
+    puAutocomplete.addListener('place_changed', () => {
+      const place = puAutocomplete.getPlace();
+      if (place.geometry) {
+        puInput.value = place.formatted_address;
+        puMarker.setPosition(place.geometry.location);
+        puMarker.setVisible(true);
+        updateMapBounds();
+      }
+    });
+
+    doAutocomplete.addListener('place_changed', () => {
+      const place = doAutocomplete.getPlace();
+      if (place.geometry) {
+        doInput.value = place.formatted_address;
+        doMarker.setPosition(place.geometry.location);
+        doMarker.setVisible(true);
+        updateMapBounds();
+      }
+    });
+  }
+
+  (function loadMapsScript() {
+    if (!GOOGLE_MAPS_API_KEY.startsWith('AIza')) return;
+    const s = document.createElement('script');
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places&callback=initGoogleMaps`;
+    s.async = true;
+    document.head.appendChild(s);
+  })();
+
+  // Submit Booking
+  document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const selectedRadio = document.querySelector('input[name="timeSlotLabel"]:checked');
+    if (!selectedRadio) return;
+
+    submitBtn.disabled = true;
+    showStatus('loading', 'Enregistrement de votre réservation en cours...');
+
+    const { data: assignedCar, error } = await db.rpc('book_any_available_car', {
+      p_slot_date: dateSelect.value,
+      p_slot_label: selectedRadio.value,
+      p_first_name: document.getElementById('firstName').value.trim(),
+      p_last_name: document.getElementById('lastName').value.trim(),
+      p_email: document.getElementById('email').value.trim(),
+      p_phone: document.getElementById('phone').value.trim(),
+      p_company: document.getElementById('company').value.trim(),
+      p_job_title: document.getElementById('jobTitle').value.trim(),
+      p_passengers: Number(document.getElementById('passengers').value),
+      p_pu_address: document.getElementById('puAddress').value.trim(),
+      p_do_address: document.getElementById('doAddress').value.trim(),
+      p_comment: document.getElementById('comment').value.trim(),
+      p_gdpr_consent: document.getElementById('gdprConsent').checked
+    });
+
+    if (error) {
+      showStatus('error', error.message);
+      submitBtn.disabled = false;
+      return;
+    }
+
+	showStatus(
+      'success',
+      `Votre réservation est confirmée au ${formattedDate} de ${chosenRange}. Un mail de confirmation vous sera envoyé par un de nos collaborateurs. Bonne journée`
+    );
+	
+    document.getElementById('bookingForm').reset();
+    slotsContainer.classList.add('hidden');
+    document.getElementById('mapContainer').classList.add('hidden');
+    if (puMarker) puMarker.setVisible(false);
+    if (doMarker) doMarker.setVisible(false);
+    submitBtn.disabled = false;
+    await loadSlots();
+  });
+
+  loadSlots();
+</script>
+</body>
+</html>
