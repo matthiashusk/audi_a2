@@ -644,8 +644,13 @@
   // - 05..30   -> ends HH+1:05..HH+1:30 (>= 30 min margin left in 2nd slot -> 0 extra buffer)
   // - 35..55   -> ends HH+1:35..HH+1:55 (< 30 min margin left in 2nd slot -> needs 1h trailing buffer)
   function getTaxiSlotRequirements(minNum, startOrd, maxOrder, dateStr) {
-    // Special rule for 17/12/2026: allow pickups after 11:05 up to 12:00 on the final slot (ord 4)
+    // 17/12/2026: allow pickups from 11:00 up to 12:00 on the final slot (ord 4)
     if (dateStr === '2026-12-17' && startOrd >= maxOrder) {
+      return { neededSlots: 1, trailingBufferSlots: 0 };
+    }
+
+    // 15/12 & 16/12/2026: allow pickups on the 18h slot (ord 11) up to 18:30
+    if (dateStr !== '2026-12-17' && startOrd === maxOrder && minNum <= 30) {
       return { neededSlots: 1, trailingBufferSlots: 0 };
     }
 
@@ -780,8 +785,14 @@
     }
 
     const hour = startHour + selectedOrd - 1;
-    // If user selected 12h on 17/12, only 12:00 (before 12:05) is valid
-    const maxMinute = (dateStr === '2026-12-17' && selectedOrd === maxOrder + 1) ? 0 : 55;
+
+    // Determine the highest minute option to render (hide disallowed times completely)
+    let maxMinute = 55;
+    if (dateStr === '2026-12-17' && selectedOrd === maxOrder + 1) {
+      maxMinute = 0;  // 17/12 at 12h: only 12:00
+    } else if (dateStr !== '2026-12-17' && selectedOrd === maxOrder) {
+      maxMinute = 30; // 15/12 & 16/12 at 18h: only 18:00..18:30 (hide 18:35..18:55)
+    }
 
     for (let m = 0; m <= maxMinute; m += 5) {
       const actualStartOrd = Math.min(selectedOrd, maxOrder);
