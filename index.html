@@ -170,7 +170,7 @@
       box-shadow: 0 0 0 3px rgba(13, 15, 18, 0.08);
     }
 
-	gmp-place-autocomplete {
+    gmp-place-autocomplete {
       display: block;
       width: 100%;
       color-scheme: light;
@@ -185,21 +185,22 @@
       border-color: var(--border-focus);
       box-shadow: 0 0 0 3px rgba(13, 15, 18, 0.08);
     }
-	  
+
     .row { display: flex; gap: 0.85rem; }
     .row .field { flex: 1; }
 
-    #slotsList {
+    .mode-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 0.6rem;
+      gap: 0.65rem;
+      margin-bottom: 1rem;
     }
 
     .slot-option {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.68rem 0.8rem;
+      padding: 0.72rem 0.85rem;
       border: 1.5px solid var(--border);
       border-radius: var(--radius-md);
       cursor: pointer;
@@ -227,38 +228,61 @@
 
     .slot-left {
       display: flex;
-      align-items: center;
-      gap: 0.5rem;
+      align-items: flex-start;
+      gap: 0.55rem;
       font-weight: 600;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
+      line-height: 1.3;
+    }
+
+    .slot-left small {
+      display: block;
+      font-weight: 400;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 2px;
     }
 
     .slot-option input[type="radio"] {
       accent-color: var(--audi-red);
       width: 15px;
       height: 15px;
-      margin: 0;
+      margin: 2px 0 0 0;
+      flex-shrink: 0;
       cursor: pointer;
     }
 
-    .badge {
-      font-size: 0.72rem;
-      padding: 0.2rem 0.55rem;
-      border-radius: 99px;
+    .time-select-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.85rem;
+    }
+
+    .availability-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius-md);
+      font-size: 0.83rem;
+      font-weight: 600;
       background: var(--green-bg);
       color: var(--green-text);
-      font-weight: 600;
-      white-space: nowrap;
+      border: 1px solid #b7e4c7;
     }
 
-    .badge.limited {
+    .availability-pill.limited {
       background: var(--orange-bg);
       color: var(--orange-text);
+      border-color: #fde68a;
     }
 
-    .badge.full {
+    .availability-pill.full {
       background: var(--red-bg);
       color: var(--red-text);
+      border-color: #f5c2c7;
     }
 
     .hidden { display: none !important; }
@@ -355,7 +379,7 @@
 
     @media (max-width: 560px) {
       .row { flex-direction: column; gap: 0; }
-      #slotsList { grid-template-columns: 1fr; }
+      .mode-grid, .time-select-grid { grid-template-columns: 1fr; }
       .card-header, .card-body { padding: 1.35rem; }
       .card-header h1 { font-size: 1.35rem; }
     }
@@ -439,9 +463,56 @@
           </div>
         </div>
 
+        <!-- Two-mode selector shown after choosing a date -->
         <div class="field hidden" id="slotsContainer">
-          <label>Créneaux disponibles (durée : 1 heure) *</label>
-          <div id="slotsList"></div>
+          <label>Type de réservation *</label>
+          <div class="mode-grid">
+            <label class="slot-option selected" id="modeHourlyCard">
+              <span class="slot-left">
+                <input type="radio" name="bookingMode" value="hourly" checked />
+                <span>
+                  Mise à disposition
+                  <small>Réservation sur plusieurs heures</small>
+                </span>
+              </span>
+            </label>
+
+            <label class="slot-option" id="modeTaxiCard">
+              <span class="slot-left">
+                <input type="radio" name="bookingMode" value="point_to_point" />
+                <span>
+                  Trajet ponctuel
+                  <small>Heure de départ précise (5 min)</small>
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Option A: Hourly Booking -->
+          <div id="hourlyControls" class="time-select-grid">
+            <div>
+              <label for="hourlyStartSelect">Heure de début *</label>
+              <select id="hourlyStartSelect"></select>
+            </div>
+            <div>
+              <label for="hourlyDurationSelect">Durée *</label>
+              <select id="hourlyDurationSelect"></select>
+            </div>
+          </div>
+
+          <!-- Option B: Fixed Taxi Trip (5-minute precision) -->
+          <div id="taxiControls" class="time-select-grid hidden">
+            <div>
+              <label for="taxiHourSelect">Heure de prise en charge *</label>
+              <select id="taxiHourSelect"></select>
+            </div>
+            <div>
+              <label for="taxiMinuteSelect">Minutes *</label>
+              <select id="taxiMinuteSelect"></select>
+            </div>
+          </div>
+
+          <div id="slotAvailabilityHint" class="availability-pill"></div>
         </div>
 
         <!-- Step 3: Addresses -->
@@ -489,24 +560,40 @@
 </div>
 
 <script>
-  // 1. REPLACE THESE 3 VALUES WITH YOUR KEYS
   const SUPABASE_URL = 'https://lcyzdzqijkrlvgbkyyad.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_s_FaFP1ybPjA2RMihWuZXA_cQTfaZ1I';
   const GOOGLE_MAPS_API_KEY = 'AIzaSyA9aAYm_Non7mgGuXm_UgCTeruERPYKAxU';
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   let allSlots = [];
-  let slotById = {};
+  let currentSelection = null;
 
   const dateSelect = document.getElementById('dateSelect');
   const slotsContainer = document.getElementById('slotsContainer');
-  const slotsList = document.getElementById('slotsList');
+  const modeRadios = document.querySelectorAll('input[name="bookingMode"]');
+  const hourlyControls = document.getElementById('hourlyControls');
+  const taxiControls = document.getElementById('taxiControls');
+  const hourlyStartSelect = document.getElementById('hourlyStartSelect');
+  const hourlyDurationSelect = document.getElementById('hourlyDurationSelect');
+  const taxiHourSelect = document.getElementById('taxiHourSelect');
+  const taxiMinuteSelect = document.getElementById('taxiMinuteSelect');
+  const availabilityHint = document.getElementById('slotAvailabilityHint');
   const statusEl = document.getElementById('status');
   const submitBtn = document.getElementById('submitBtn');
 
   function showStatus(type, message) {
     statusEl.className = type;
     statusEl.textContent = message;
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function getDayConfig(dateStr) {
+    // Dec 15 & 16: 08:00 - 19:00 (11 slots); Dec 17: 08:00 - 12:00 (4 slots)
+    if (dateStr === '2026-12-17') return { startHour: 8, endHour: 12, maxOrder: 4 };
+    return { startHour: 8, endHour: 19, maxOrder: 11 };
   }
 
   async function loadSlots() {
@@ -520,75 +607,278 @@
       return;
     }
 
-    allSlots = slots;
-    slotById = Object.fromEntries(slots.map(s => [s.id, s]));
+    allSlots = slots || [];
     if (dateSelect.value) renderSlotsForDate();
+  }
+
+  // Count cars free across [startOrder .. min(maxOrder, startOrder + durationSlots - 1 + trailingBufferSlots)]
+  function countAvailableCarsForSpan(dateStr, startOrder, durationSlots, trailingBufferSlots = 1) {
+    const { maxOrder } = getDayConfig(dateStr);
+    if (startOrder < 1 || (startOrder + durationSlots - 1) > maxOrder) return 0;
+
+    const endCheckOrder = Math.min(maxOrder, startOrder + durationSlots - 1 + trailingBufferSlots);
+    const byCar = {};
+
+    allSlots.filter(s => s.slot_date === dateStr).forEach(s => {
+      if (!byCar[s.car_id]) byCar[s.car_id] = {};
+      byCar[s.car_id][s.slot_order] = s.is_available;
+    });
+
+    let count = 0;
+    Object.values(byCar).forEach(carSlots => {
+      let ok = true;
+      for (let ord = startOrder; ord <= endCheckOrder; ord++) {
+        if (!carSlots[ord]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) count++;
+    });
+
+    return count;
+  }
+
+  // Option B: 1h trip starting at HH:MM
+  // - MM === 00 -> ends HH+1:00 (0 min margin left in slot -> needs 1h trailing buffer)
+  // - 05..30   -> ends HH+1:05..HH+1:30 (>= 30 min margin left in 2nd slot -> 0 extra buffer)
+  // - 35..55   -> ends HH+1:35..HH+1:55 (< 30 min margin left in 2nd slot -> needs 1h trailing buffer)
+  function getTaxiSlotRequirements(minNum) {
+    if (minNum === 0) return { neededSlots: 1, trailingBufferSlots: 1 };
+    if (minNum <= 30) return { neededSlots: 2, trailingBufferSlots: 0 };
+    return { neededSlots: 2, trailingBufferSlots: 1 };
   }
 
   function renderSlotsForDate() {
     const selectedDate = dateSelect.value;
-    slotsList.innerHTML = '';
-
     if (!selectedDate) {
       slotsContainer.classList.add('hidden');
+      currentSelection = null;
+      submitBtn.disabled = false;
       return;
     }
 
-    const daySlots = allSlots.filter(s => s.slot_date === selectedDate);
-    const grouped = {};
-
-    daySlots.forEach(slot => {
-      if (!grouped[slot.label]) {
-        grouped[slot.label] = { label: slot.label, order: slot.slot_order, availableCars: 0 };
-      }
-      const nextSlot = slot.next_slot_id ? slotById[slot.next_slot_id] : null;
-      const canBookThisCar = slot.is_available && (!nextSlot || nextSlot.is_available);
-      if (canBookThisCar) grouped[slot.label].availableCars += 1;
-    });
-
-    const sortedHours = Object.values(grouped).sort((a, b) => a.order - b.order);
     slotsContainer.classList.remove('hidden');
+    const mode = document.querySelector('input[name="bookingMode"]:checked').value;
 
-    sortedHours.forEach(item => {
-      const isFull = item.availableCars === 0;
-      const isLimited = item.availableCars > 0 && item.availableCars < 4;
+    document.getElementById('modeHourlyCard').classList.toggle('selected', mode === 'hourly');
+    document.getElementById('modeTaxiCard').classList.toggle('selected', mode === 'point_to_point');
 
-      let badgeClass = '';
-      let badgeText = 'Disponible';
+    if (mode === 'hourly') {
+      hourlyControls.classList.remove('hidden');
+      taxiControls.classList.add('hidden');
+      populateHourlyOptions(selectedDate);
+    } else {
+      hourlyControls.classList.add('hidden');
+      taxiControls.classList.remove('hidden');
+      populateTaxiOptions(selectedDate);
+    }
+  }
 
-      if (isFull) {
-        badgeClass = 'full';
-        badgeText = 'Complet';
-      } else if (isLimited) {
-        badgeClass = 'limited';
-        badgeText = 'Limité';
+  function populateHourlyOptions(dateStr) {
+    const { startHour, maxOrder } = getDayConfig(dateStr);
+    const prevStart = hourlyStartSelect.value;
+    hourlyStartSelect.innerHTML = '';
+
+    for (let ord = 1; ord <= maxOrder; ord++) {
+      const hour = startHour + ord - 1;
+      const freeCars = countAvailableCarsForSpan(dateStr, ord, 1, 1);
+      const opt = document.createElement('option');
+      opt.value = String(ord);
+      opt.disabled = freeCars === 0;
+      opt.textContent = freeCars === 0 ? `${pad2(hour)}:00 (Complet)` : `${pad2(hour)}:00`;
+      hourlyStartSelect.appendChild(opt);
+    }
+
+    if (prevStart && [...hourlyStartSelect.options].some(o => o.value === prevStart && !o.disabled)) {
+      hourlyStartSelect.value = prevStart;
+    } else {
+      const firstEnabled = [...hourlyStartSelect.options].find(o => !o.disabled);
+      if (firstEnabled) hourlyStartSelect.value = firstEnabled.value;
+    }
+
+    updateHourlyDurations(dateStr);
+  }
+
+  function updateHourlyDurations(dateStr) {
+    const { startHour, maxOrder } = getDayConfig(dateStr);
+    const startOrd = Number(hourlyStartSelect.value);
+    const prevDur = hourlyDurationSelect.value;
+    hourlyDurationSelect.innerHTML = '';
+
+    if (!startOrd) {
+      updateAvailabilitySummary(null);
+      return;
+    }
+
+    const maxPossibleHours = maxOrder - startOrd + 1;
+    for (let dur = 1; dur <= maxPossibleHours; dur++) {
+      const freeCars = countAvailableCarsForSpan(dateStr, startOrd, dur, 1);
+      const hStart = startHour + startOrd - 1;
+      const hEnd = hStart + dur;
+      const opt = document.createElement('option');
+      opt.value = String(dur);
+      opt.disabled = freeCars === 0;
+      opt.textContent = freeCars === 0
+        ? `${dur}h (${pad2(hStart)}:00 - ${pad2(hEnd)}:00) — Complet`
+        : `${dur}h (${pad2(hStart)}:00 - ${pad2(hEnd)}:00)`;
+      hourlyDurationSelect.appendChild(opt);
+    }
+
+    const preferred = prevDur && [...hourlyDurationSelect.options].some(o => o.value === prevDur && !o.disabled)
+      ? prevDur
+      : ([...hourlyDurationSelect.options].find(o => o.value === '2' && !o.disabled)?.value
+        || [...hourlyDurationSelect.options].find(o => !o.disabled)?.value);
+
+    if (preferred) hourlyDurationSelect.value = preferred;
+    syncSelectionState();
+  }
+
+  function populateTaxiOptions(dateStr) {
+    const { startHour, maxOrder } = getDayConfig(dateStr);
+    const prevHour = taxiHourSelect.value;
+    taxiHourSelect.innerHTML = '';
+
+    for (let ord = 1; ord <= maxOrder; ord++) {
+      const hour = startHour + ord - 1;
+      // Hour is selectable if at least :00 (1 slot + 1h buffer) is free
+      const freeCars = countAvailableCarsForSpan(dateStr, ord, 1, 1);
+      const opt = document.createElement('option');
+      opt.value = String(ord);
+      opt.disabled = freeCars === 0;
+      opt.textContent = freeCars === 0 ? `${pad2(hour)}h (Complet)` : `${pad2(hour)}h`;
+      taxiHourSelect.appendChild(opt);
+    }
+
+    if (prevHour && [...taxiHourSelect.options].some(o => o.value === prevHour && !o.disabled)) {
+      taxiHourSelect.value = prevHour;
+    } else {
+      const firstEnabled = [...taxiHourSelect.options].find(o => !o.disabled);
+      if (firstEnabled) taxiHourSelect.value = firstEnabled.value;
+    }
+
+    updateTaxiMinutes(dateStr);
+  }
+
+  function updateTaxiMinutes(dateStr) {
+    const { startHour, maxOrder } = getDayConfig(dateStr);
+    const startOrd = Number(taxiHourSelect.value);
+    const prevMin = taxiMinuteSelect.value;
+    taxiMinuteSelect.innerHTML = '';
+
+    if (!startOrd) {
+      updateAvailabilitySummary(null);
+      return;
+    }
+
+    const hour = startHour + startOrd - 1;
+    for (let m = 0; m < 60; m += 5) {
+      const { neededSlots, trailingBufferSlots } = getTaxiSlotRequirements(m);
+      const withinDay = (startOrd + neededSlots - 1) <= maxOrder;
+      const freeCars = withinDay
+        ? countAvailableCarsForSpan(dateStr, startOrd, neededSlots, trailingBufferSlots)
+        : 0;
+
+      const opt = document.createElement('option');
+      opt.value = pad2(m);
+      opt.disabled = freeCars === 0;
+      opt.textContent = freeCars === 0
+        ? `${pad2(hour)}:${pad2(m)} — Complet`
+        : `${pad2(hour)}:${pad2(m)}`;
+      taxiMinuteSelect.appendChild(opt);
+    }
+
+    if (prevMin && [...taxiMinuteSelect.options].some(o => o.value === prevMin && !o.disabled)) {
+      taxiMinuteSelect.value = prevMin;
+    } else {
+      const firstEnabled = [...taxiMinuteSelect.options].find(o => !o.disabled);
+      if (firstEnabled) taxiMinuteSelect.value = firstEnabled.value;
+    }
+
+    syncSelectionState();
+  }
+
+  function syncSelectionState() {
+    const dateStr = dateSelect.value;
+    if (!dateStr) {
+      currentSelection = null;
+      return;
+    }
+
+    const { startHour } = getDayConfig(dateStr);
+    const mode = document.querySelector('input[name="bookingMode"]:checked').value;
+
+    if (mode === 'hourly') {
+      const startOrd = Number(hourlyStartSelect.value);
+      const dur = Number(hourlyDurationSelect.value);
+      const chosenOpt = hourlyDurationSelect.selectedOptions[0];
+      if (!startOrd || !dur || !chosenOpt || chosenOpt.disabled) {
+        updateAvailabilitySummary(null);
+        return;
       }
 
-      const label = document.createElement('label');
-      label.className = `slot-option ${isFull ? 'disabled' : ''}`;
-      label.innerHTML = `
-        <span class="slot-left">
-          <input type="radio" name="timeSlotLabel" value="${item.label}" ${isFull ? 'disabled' : ''} required />
-          <span>${item.label}</span>
-        </span>
-        <span class="badge ${badgeClass}">
-          ${badgeText}
-        </span>
-      `;
+      const hStart = startHour + startOrd - 1;
+      const hEnd = hStart + dur;
+      const freeCars = countAvailableCarsForSpan(dateStr, startOrd, dur, 1);
 
-      const radio = label.querySelector('input');
-      radio.addEventListener('change', () => {
-        document.querySelectorAll('.slot-option').forEach(el => el.classList.remove('selected'));
-        if (radio.checked) label.classList.add('selected');
+      updateAvailabilitySummary({
+        bookingType: 'hourly',
+        startOrder: startOrd,
+        durationSlots: dur,
+        trailingBufferSlots: 1,
+        displayRange: `${pad2(hStart)}:00 - ${pad2(hEnd)}:00 (Mise à disposition ${dur}h)`,
+        availableCars: freeCars
       });
+    } else {
+      const startOrd = Number(taxiHourSelect.value);
+      const minStr = taxiMinuteSelect.value;
+      const chosenOpt = taxiMinuteSelect.selectedOptions[0];
+      if (!startOrd || minStr === undefined || !chosenOpt || chosenOpt.disabled) {
+        updateAvailabilitySummary(null);
+        return;
+      }
 
-      slotsList.appendChild(label);
-    });
+      const minNum = Number(minStr);
+      const { neededSlots, trailingBufferSlots } = getTaxiSlotRequirements(minNum);
+      const hour = startHour + startOrd - 1;
+      const freeCars = countAvailableCarsForSpan(dateStr, startOrd, neededSlots, trailingBufferSlots);
+
+      updateAvailabilitySummary({
+        bookingType: 'point_to_point',
+        startOrder: startOrd,
+        durationSlots: neededSlots,
+        trailingBufferSlots: trailingBufferSlots,
+        displayRange: `Départ ${pad2(hour)}:${minStr} (Trajet ponctuel)`,
+        availableCars: freeCars
+      });
+    }
+  }
+
+  function updateAvailabilitySummary(sel) {
+    currentSelection = sel;
+    if (!sel || sel.availableCars <= 0) {
+      availabilityHint.className = 'availability-pill full';
+      availabilityHint.innerHTML = '<span>Aucun véhicule disponible sur ce créneau</span><span>Complet</span>';
+      submitBtn.disabled = true;
+    } else if (sel.availableCars < 4) {
+      availabilityHint.className = 'availability-pill limited';
+      availabilityHint.innerHTML = `<span>${sel.displayRange}</span><span>Disponibilité limitée</span>`;
+      submitBtn.disabled = false;
+    } else {
+      availabilityHint.className = 'availability-pill';
+      availabilityHint.innerHTML = `<span>${sel.displayRange}</span><span>Disponible</span>`;
+      submitBtn.disabled = false;
+    }
   }
 
   dateSelect.addEventListener('change', renderSlotsForDate);
+  modeRadios.forEach(r => r.addEventListener('change', renderSlotsForDate));
+  hourlyStartSelect.addEventListener('change', () => updateHourlyDurations(dateSelect.value));
+  hourlyDurationSelect.addEventListener('change', syncSelectionState);
+  taxiHourSelect.addEventListener('change', () => updateTaxiMinutes(dateSelect.value));
+  taxiMinuteSelect.addEventListener('change', syncSelectionState);
 
-// Google Maps Places Autocomplete (New) + Live Pin Preview
+  // Google Maps Places Autocomplete (New) + Live Pin Preview
   let map, puMarker, doMarker;
 
   async function initGoogleMaps() {
@@ -655,15 +945,17 @@
     s.async = true;
     document.head.appendChild(s);
   })();
-	
+
   // Submit Booking
   document.getElementById('bookingForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const selectedRadio = document.querySelector('input[name="timeSlotLabel"]:checked');
-    if (!selectedRadio) return;
+    if (!currentSelection || currentSelection.availableCars <= 0) {
+      showStatus('error', 'Veuillez sélectionner un créneau horaire disponible.');
+      return;
+    }
 
-    const chosenDate = dateSelect.value;       // e.g. "2026-12-15"
-    const chosenRange = selectedRadio.value;   // e.g. "10:00 - 11:00"
+    const chosenDate = dateSelect.value;
+    const chosenRange = currentSelection.displayRange;
 
     submitBtn.disabled = true;
     showStatus('loading', 'Enregistrement de votre réservation en cours...');
@@ -681,7 +973,12 @@
       p_pu_address: document.getElementById('puAddress').value.trim(),
       p_do_address: document.getElementById('doAddress').value.trim(),
       p_comment: document.getElementById('comment').value.trim(),
-      p_gdpr_consent: document.getElementById('gdprConsent').checked
+      p_gdpr_consent: document.getElementById('gdprConsent').checked,
+      p_booking_type: currentSelection.bookingType,
+      p_start_order: currentSelection.startOrder,
+      p_duration_slots: currentSelection.durationSlots,
+      p_custom_time_label: chosenRange,
+      p_trailing_buffer_slots: currentSelection.trailingBufferSlots
     });
 
     if (error) {
@@ -690,13 +987,12 @@
       return;
     }
 
-    // Format the booked date as DD/MM/YYYY (e.g., "15/12/2026")
     const [yyyy, mm, dd] = chosenDate.split('-');
     const formattedDate = `${dd}/${mm}/${yyyy}`;
 
     showStatus(
       'success',
-      `Votre réservation pour le ${formattedDate} de ${chosenRange} a bien été reçue. Un mail de confirmation vous sera envoyé par un de nos collaborateurs. Bonne journée`
+      `Votre réservation pour le ${formattedDate} — ${chosenRange} a bien été reçue. Un mail de confirmation vous sera envoyé par un de nos collaborateurs. Bonne journée`
     );
 
     document.getElementById('bookingForm').reset();
@@ -705,6 +1001,7 @@
     document.getElementById('mapContainer').classList.add('hidden');
     if (puMarker) puMarker.setVisible(false);
     if (doMarker) doMarker.setVisible(false);
+    currentSelection = null;
     submitBtn.disabled = false;
     await loadSlots();
   });
