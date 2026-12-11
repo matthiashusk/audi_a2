@@ -643,7 +643,12 @@
   // - MM === 00 -> ends HH+1:00 (0 min margin left in slot -> needs 1h trailing buffer)
   // - 05..30   -> ends HH+1:05..HH+1:30 (>= 30 min margin left in 2nd slot -> 0 extra buffer)
   // - 35..55   -> ends HH+1:35..HH+1:55 (< 30 min margin left in 2nd slot -> needs 1h trailing buffer)
-  function getTaxiSlotRequirements(minNum) {
+  function getTaxiSlotRequirements(minNum, startOrd, maxOrder, dateStr) {
+    // Special rule for 17/12/2026: allow pickups after 11:05 up to 12:00 on the final slot (ord 4)
+    if (dateStr === '2026-12-17' && startOrd >= maxOrder) {
+      return { neededSlots: 1, trailingBufferSlots: 0 };
+    }
+
     if (minNum === 0) return { neededSlots: 1, trailingBufferSlots: 1 };
     if (minNum <= 30) return { neededSlots: 2, trailingBufferSlots: 0 };
     return { neededSlots: 2, trailingBufferSlots: 1 };
@@ -739,10 +744,13 @@
     const prevHour = taxiHourSelect.value;
     taxiHourSelect.innerHTML = '';
 
-    for (let ord = 1; ord <= maxOrder; ord++) {
+    // On 17/12, also include 12h so "12:00" (before 12:05) can be picked if slot 4 (11:00-12:00) is free
+    const lastSelectableOrd = (dateStr === '2026-12-17') ? maxOrder + 1 : maxOrder;
+
+    for (let ord = 1; ord <= lastSelectableOrd; ord++) {
       const hour = startHour + ord - 1;
-      // Hour is selectable if at least :00 (1 slot + 1h buffer) is free
-      const freeCars = countAvailableCarsForSpan(dateStr, ord, 1, 1);
+      const checkOrd = Math.min(ord, maxOrder);
+      const freeCars = countAvailableCarsForSpan(dateStr, checkOrd, 1, ord > maxOrder ? 0 : 1);
       const opt = document.createElement('option');
       opt.value = String(ord);
       opt.disabled = freeCars === 0;
@@ -762,21 +770,25 @@
 
   function updateTaxiMinutes(dateStr) {
     const { startHour, maxOrder } = getDayConfig(dateStr);
-    const startOrd = Number(taxiHourSelect.value);
+    const selectedOrd = Number(taxiHourSelect.value);
     const prevMin = taxiMinuteSelect.value;
     taxiMinuteSelect.innerHTML = '';
 
-    if (!startOrd) {
+    if (!selectedOrd) {
       updateAvailabilitySummary(null);
       return;
     }
 
-    const hour = startHour + startOrd - 1;
-    for (let m = 0; m < 60; m += 5) {
-      const { neededSlots, trailingBufferSlots } = getTaxiSlotRequirements(m);
-      const withinDay = (startOrd + neededSlots - 1) <= maxOrder;
+    const hour = startHour + selectedOrd - 1;
+    // If user selected 12h on 17/12, only 12:00 (before 12:05) is valid
+    const maxMinute = (dateStr === '2026-12-17' && selectedOrd === maxOrder + 1) ? 0 : 55;
+
+    for (let m = 0; m <= maxMinute; m += 5) {
+      const actualStartOrd = Math.min(selectedOrd, maxOrder);
+      const { neededSlots, trailingBufferSlots } = getTaxiSlotRequirements(m, selectedOrd, maxOrder, dateStr);
+      const withinDay = (actualStartOrd + neededSlots - 1) <= maxOrder;
       const freeCars = withinDay
-        ? countAvailableCarsForSpan(dateStr, startOrd, neededSlots, trailingBufferSlots)
+        ? countAvailableCarsForSpan(dateStr, actualStartOrd, neededSlots, trailingBufferSlots)
         : 0;
 
       const opt = document.createElement('option');
@@ -805,7 +817,7 @@
       return;
     }
 
-    const { startHour } = getDayConfig(dateStr);
+    const { startHour, maxOrder } = getDayConfig(dateStr);
     const mode = document.querySelector('input[name="bookingMode"]:checked').value;
 
     if (mode === 'hourly') {
@@ -830,22 +842,23 @@
         availableCars: freeCars
       });
     } else {
-      const startOrd = Number(taxiHourSelect.value);
+      const selectedOrd = Number(taxiHourSelect.value);
       const minStr = taxiMinuteSelect.value;
       const chosenOpt = taxiMinuteSelect.selectedOptions[0];
-      if (!startOrd || minStr === undefined || !chosenOpt || chosenOpt.disabled) {
+      if (!selectedOrd || minStr === undefined || !chosenOpt || chosenOpt.disabled) {
         updateAvailabilitySummary(null);
         return;
       }
 
       const minNum = Number(minStr);
-      const { neededSlots, trailingBufferSlots } = getTaxiSlotRequirements(minNum);
-      const hour = startHour + startOrd - 1;
-      const freeCars = countAvailableCarsForSpan(dateStr, startOrd, neededSlots, trailingBufferSlots);
+      const actualStartOrd = Math.min(selectedOrd, maxOrder);
+      const { neededSlots, trailingBufferSlots } = getTaxiSlotRequirements(minNum, selectedOrd, maxOrder, dateStr);
+      const hour = startHour + selectedOrd - 1;
+      const freeCars = countAvailableCarsForSpan(dateStr, actualStartOrd, neededSlots, trailingBufferSlots);
 
       updateAvailabilitySummary({
         bookingType: 'point_to_point',
-        startOrder: startOrd,
+        startOrder: actualStartOrd,
         durationSlots: neededSlots,
         trailingBufferSlots: trailingBufferSlots,
         displayRange: `Départ ${pad2(hour)}:${minStr} (Trajet ponctuel)`,
@@ -853,7 +866,6 @@
       });
     }
   }
-
   function updateAvailabilitySummary(sel) {
     currentSelection = sel;
     if (!sel || sel.availableCars <= 0) {
