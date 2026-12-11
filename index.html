@@ -639,24 +639,24 @@
     return count;
   }
 
-  // Option B: 1h trip starting at HH:MM
-  // - MM === 00 -> ends HH+1:00 (0 min margin left in slot -> needs 1h trailing buffer)
-  // - 05..30   -> ends HH+1:05..HH+1:30 (>= 30 min margin left in 2nd slot -> 0 extra buffer)
-  // - 35..55   -> ends HH+1:35..HH+1:55 (< 30 min margin left in 2nd slot -> needs 1h trailing buffer)
+  // Option B: 30-minute taxi trip starting at HH:MM
+  // - MM === 00 -> ends HH:30 (30 min margin left in 1st slot -> 1 slot, 0 trailing buffer)
+  // - 05..30   -> ends HH:35..HH+1:00 (< 30 min margin left in 1st slot -> 1 slot + 1h trailing buffer)
+  // - 35..55   -> ends HH+1:05..HH+1:25 (35-55 min margin left in 2nd slot -> 2 slots, 0 trailing buffer)
   function getTaxiSlotRequirements(minNum, startOrd, maxOrder, dateStr) {
     // 17/12/2026: allow pickups from 11:00 up to 12:00 on the final slot (ord 4)
     if (dateStr === '2026-12-17' && startOrd >= maxOrder) {
       return { neededSlots: 1, trailingBufferSlots: 0 };
     }
 
-    // 15/12 & 16/12/2026: allow pickups on the 18h slot (ord 11) up to 18:30
+    // 15/12 & 16/12/2026: allow pickups on the 18h slot (ord 11) up to 18:30 (18:30 + 30m = 19:00)
     if (dateStr !== '2026-12-17' && startOrd === maxOrder && minNum <= 30) {
       return { neededSlots: 1, trailingBufferSlots: 0 };
     }
 
-    if (minNum === 0) return { neededSlots: 1, trailingBufferSlots: 1 };
-    if (minNum <= 30) return { neededSlots: 2, trailingBufferSlots: 0 };
-    return { neededSlots: 2, trailingBufferSlots: 1 };
+    if (minNum === 0) return { neededSlots: 1, trailingBufferSlots: 0 };
+    if (minNum <= 30) return { neededSlots: 1, trailingBufferSlots: 1 };
+    return { neededSlots: 2, trailingBufferSlots: 0 };
   }
 
   function renderSlotsForDate() {
@@ -755,7 +755,8 @@
     for (let ord = 1; ord <= lastSelectableOrd; ord++) {
       const hour = startHour + ord - 1;
       const checkOrd = Math.min(ord, maxOrder);
-      const freeCars = countAvailableCarsForSpan(dateStr, checkOrd, 1, ord > maxOrder ? 0 : 1);
+      // An hour is available if at least :00 (1 slot, 0 trailing buffer) is free
+      const freeCars = countAvailableCarsForSpan(dateStr, checkOrd, 1, 0);
       const opt = document.createElement('option');
       opt.value = String(ord);
       opt.disabled = freeCars === 0;
@@ -786,12 +787,12 @@
 
     const hour = startHour + selectedOrd - 1;
 
-    // Determine the highest minute option to render (hide disallowed times completely)
+    // Hide disallowed minutes on closing hours (12:00 max on 17/12; 18:30 max on 15/12 & 16/12)
     let maxMinute = 55;
     if (dateStr === '2026-12-17' && selectedOrd === maxOrder + 1) {
-      maxMinute = 0;  // 17/12 at 12h: only 12:00
+      maxMinute = 0;
     } else if (dateStr !== '2026-12-17' && selectedOrd === maxOrder) {
-      maxMinute = 30; // 15/12 & 16/12 at 18h: only 18:00..18:30 (hide 18:35..18:55)
+      maxMinute = 30;
     }
 
     for (let m = 0; m <= maxMinute; m += 5) {
