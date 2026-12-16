@@ -189,6 +189,14 @@
     .row { display: flex; gap: 0.85rem; }
     .row .field { flex: 1; }
 
+    .cutoff-hint {
+      display: block;
+      margin-top: 0.35rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
     .mode-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -452,6 +460,7 @@
               <option value="2026-12-16">Mercredi 16/12/2026</option>
               <option value="2026-12-17">Jeudi 17/12/2026</option>
             </select>
+            <small id="dateCutoffHint" class="cutoff-hint"></small>
           </div>
           <div class="field">
             <label for="passengers">Nombre de passagers (max 3) *</label>
@@ -569,6 +578,7 @@
   let currentSelection = null;
 
   const dateSelect = document.getElementById('dateSelect');
+  const dateCutoffHint = document.getElementById('dateCutoffHint');
   const slotsContainer = document.getElementById('slotsContainer');
   const modeRadios = document.querySelectorAll('input[name="bookingMode"]');
   const hourlyControls = document.getElementById('hourlyControls');
@@ -588,6 +598,82 @@
 
   function pad2(n) {
     return String(n).padStart(2, '0');
+  }
+
+  // Returns current YYYY-MM-DD, tomorrow's YYYY-MM-DD, and current hour (0-23) in Europe/Brussels
+  function getBrusselsDateInfo() {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Brussels',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hour12: false
+    }).formatToParts(now);
+
+    const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+    const todayStr = `${map.year}-${map.month}-${map.day}`;
+    const hour = Number(map.hour === '24' ? '0' : map.hour);
+
+    const [y, m, d] = todayStr.split('-').map(Number);
+    const tomorrowUtc = new Date(Date.UTC(y, m - 1, d + 1));
+    const tomorrowStr = tomorrowUtc.toISOString().slice(0, 10);
+
+    return { todayStr, tomorrowStr, hour };
+  }
+
+  function isDateBookable(dateStr) {
+    if (!dateStr) return false;
+    const { todayStr, tomorrowStr, hour } = getBrusselsDateInfo();
+
+    // 1. Block past dates and same-day bookings
+    if (dateStr <= todayStr) return false;
+
+    // 2. After 17:00 (hour >= 17), also block next-day bookings
+    if (dateStr === tomorrowStr && hour >= 17) return false;
+
+    return true;
+  }
+
+  function applyDateCutoffRules() {
+    const { todayStr, tomorrowStr, hour } = getBrusselsDateInfo();
+    let anyBookable = false;
+
+    [...dateSelect.options].forEach(opt => {
+      if (!opt.value) return;
+      if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent;
+
+      const allowed = isDateBookable(opt.value);
+      opt.disabled = !allowed;
+
+      if (!allowed) {
+        if (opt.value === todayStr) {
+          opt.textContent = `${opt.dataset.baseLabel} — Clôturé (jour même)`;
+        } else if (opt.value === tomorrowStr && hour >= 17) {
+          opt.textContent = `${opt.dataset.baseLabel} — Clôturé (après 17h00)`;
+        } else {
+          opt.textContent = `${opt.dataset.baseLabel} — Clôturé`;
+        }
+      } else {
+        opt.textContent = opt.dataset.baseLabel;
+        anyBookable = true;
+      }
+    });
+
+    if (dateSelect.value && !isDateBookable(dateSelect.value)) {
+      dateSelect.value = '';
+      renderSlotsForDate();
+    }
+
+    if (!anyBookable) {
+      dateCutoffHint.textContent = 'Les réservations en ligne sont désormais clôturées pour l’ensemble de l’événement.';
+      submitBtn.disabled = true;
+    } else if (hour >= 17) {
+      dateCutoffHint.textContent = 'Les réservations pour le jour même et pour demain (après 17h00) ne sont plus disponibles.';
+    } else {
+      dateCutoffHint.textContent = 'Réservation possible jusqu’à la veille à 17h00.';
+    }
   }
 
   function getDayConfig(dateStr) {
@@ -661,10 +747,9 @@
 
   function renderSlotsForDate() {
     const selectedDate = dateSelect.value;
-    if (!selectedDate) {
+    if (!selectedDate || !isDateBookable(selectedDate)) {
       slotsContainer.classList.add('hidden');
       currentSelection = null;
-      submitBtn.disabled = false;
       return;
     }
 
@@ -878,6 +963,7 @@
       });
     }
   }
+
   function updateAvailabilitySummary(sel) {
     currentSelection = sel;
     if (!sel || sel.availableCars <= 0) {
@@ -973,12 +1059,19 @@
   // Submit Booking
   document.getElementById('bookingForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+
+    const chosenDate = dateSelect.value;
+    applyDateCutoffRules();
+    if (!isDateBookable(chosenDate)) {
+      showStatus('error', 'Les réservations pour cette date sont clôturées (délai limite : la veille à 17h00).');
+      return;
+    }
+
     if (!currentSelection || currentSelection.availableCars <= 0) {
       showStatus('error', 'Veuillez sélectionner un créneau horaire disponible.');
       return;
     }
 
-    const chosenDate = dateSelect.value;
     const chosenRange = currentSelection.displayRange;
 
     submitBtn.disabled = true;
@@ -1027,9 +1120,11 @@
     if (doMarker) doMarker.setVisible(false);
     currentSelection = null;
     submitBtn.disabled = false;
+    applyDateCutoffRules();
     await loadSlots();
   });
 
+  applyDateCutoffRules();
   loadSlots();
 </script>
 </body>
