@@ -649,7 +649,7 @@
 
       if (!allowed) {
         if (opt.value === todayStr) {
-          opt.textContent = `${opt.dataset.baseLabel} — Clôturé (jour même)`;
+          opt.textContent = `${opt.dataset.baseLabel} — Clôturé`;
         } else if (opt.value === tomorrowStr && hour >= 17) {
           opt.textContent = `${opt.dataset.baseLabel} — Clôturé (après 17h00)`;
         } else {
